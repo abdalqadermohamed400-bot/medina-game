@@ -3,10 +3,11 @@ import { BUILDINGS } from '../data/buildings.js';
 import { screenToGrid, footprint } from './iso.js';
 
 export default class Interaction {
-  constructor(scene, city, actions, toast) {
+  constructor(scene, city, actions, toast, world) {
     this.city = city;
     this.actions = actions;
     this.toast = toast;
+    this.world = world;
     this.mode = 'idle';
     this.type = null;
     this.moving = null;
@@ -14,24 +15,28 @@ export default class Interaction {
     this.target = null;
     this.ghost = scene.add.graphics().setDepth(5);
     this.highlight = scene.add.graphics().setDepth(4);
-    scene.input.on('pointerdown', (pointer, over) => this.onTap(pointer, over));
+    world.add(this.ghost);
+    world.add(this.highlight);
+    world.sort('depth');
+    scene.events.on('world-tap', pointer => this.onTap(pointer));
   }
 
   currentDef() {
     return this.mode === 'moving' ? this.moving.def : BUILDINGS[this.type];
   }
 
-  onTap(pointer, over) {
-    if (over && over.length > 0) return;
+  onTap(pointer) {
+    const lx = (pointer.x - this.world.x) / this.world.scaleX;
+    const ly = (pointer.y - this.world.y) / this.world.scaleY;
 
     if (this.mode === 'idle') {
-      const item = this.city.itemAtScreen(pointer.x, pointer.y);
+      const item = this.city.itemAtScreen(lx, ly);
       if (item) this.select(item);
       else this.deselect();
       return;
     }
 
-    const t = screenToGrid(pointer.x, pointer.y);
+    const t = screenToGrid(lx, ly);
     if (t.x < 0 || t.y < 0 || t.x >= COLS || t.y >= ROWS) return;
     const def = this.currentDef();
     this.target = {
@@ -170,4 +175,4 @@ export default class Interaction {
     this.ghost.clear();
     this.actions.hide();
   }
-  }
+    }
