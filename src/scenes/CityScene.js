@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
-import { TILE, COLS, ROWS, GRID_X, GRID_Y, FONT } from '../data/config.js';
+import { COLS, ROWS, FONT } from '../data/config.js';
 import Resources from '../city/resources.js';
 import CityManager from '../city/cityManager.js';
 import Interaction from '../city/interaction.js';
+import { footprint } from '../city/iso.js';
 import { save, load } from '../city/save.js';
 import TopBar from '../ui/topBar.js';
 import BuildMenu from '../ui/buildMenu.js';
@@ -37,15 +38,14 @@ export default class CityScene extends Phaser.Scene {
 
   drawGround() {
     const g = this.add.graphics().setDepth(0.5);
-    g.fillStyle(0xc9b27c, 1);
-    g.fillRect(GRID_X, GRID_Y, COLS * TILE, ROWS * TILE);
-    g.lineStyle(1, 0x000000, 0.15);
-    for (let i = 0; i <= COLS; i++) {
-      g.lineBetween(GRID_X + i * TILE, GRID_Y, GRID_X + i * TILE, GRID_Y + ROWS * TILE);
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        g.fillStyle((x + y) % 2 === 0 ? 0xc9b27c : 0xbfa66c, 1);
+        g.fillPoints(footprint(x, y, 1, 1), true);
+      }
     }
-    for (let j = 0; j <= ROWS; j++) {
-      g.lineBetween(GRID_X, GRID_Y + j * TILE, GRID_X + COLS * TILE, GRID_Y + j * TILE);
-    }
+    g.lineStyle(2, 0x000000, 0.3);
+    g.strokePoints(footprint(0, 0, COLS, ROWS), true);
   }
 
   toast(msg) {
