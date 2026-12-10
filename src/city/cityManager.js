@@ -1,5 +1,26 @@
-import { COLS, ROWS, TILE, GRID_X, GRID_Y, CARAVAN, FONT } from '../data/config.js';
+import { COLS, ROWS, TW, TH, CARAVAN, FONT } from '../data/config.js';
 import { BUILDINGS, CENTER } from '../data/buildings.js';
+import { gridToScreen } from './iso.js';
+
+function shade(color, f) {
+  const r = Math.min(255, Math.round(((color >> 16) & 255) * f));
+  const g = Math.min(255, Math.round(((color >> 8) & 255) * f));
+  const b = Math.min(255, Math.round((color & 255) * f));
+  return (r << 16) | (g << 8) | b;
+}
+
+function inside(pts, px, py) {
+  let c = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const a = pts[i];
+    const b = pts[j];
+    if ((a.y > py) !== (b.y > py) &&
+        px < (b.x - a.x) * (py - a.y) / (b.y - a.y) + a.x) {
+      c = !c;
+    }
+  }
+  return c;
+}
 
 export default class CityManager {
   constructor(scene, resources, saved) {
@@ -10,7 +31,7 @@ export default class CityManager {
     this.caravan = null;
     this.changed = false;
 
-    this.addItem('center', 6, 3);
+    this.addItem('center', 3, 3);
     if (saved && Array.isArray(saved.items)) {
       saved.items.forEach(s => {
         const def = BUILDINGS[s.type];
@@ -24,28 +45,52 @@ export default class CityManager {
     return type === 'center' ? CENTER : BUILDINGS[type];
   }
 
-  pixel(x, y) {
-    return { px: GRID_X + x * TILE, py: GRID_Y + y * TILE };
+  depthOf(def, x, y) {
+    return 1 + (x + def.w + y + def.h) / 100;
   }
 
   addItem(type, x, y) {
     const def = this.defOf(type);
-    const { px, py } = this.pixel(x, y);
-    const rect = this.scene.add
-      .rectangle(2, 2, def.w * TILE - 4, def.h * TILE - 4, def.color)
-      .setOrigin(0)
-      .setStrokeStyle(2, 0x000000, 0.4);
-    const label = this.scene.add.text(def.w * TILE / 2, def.h * TILE / 2, def.name, {
+    const hw = TW / 2;
+    const hh = TH / 2;
+    const H = def.height;
+    const A = { x: 0, y: 0 };
+    const B = { x: def.w * hw, y: def.w * hh };
+    const C = { x: (def.w - def.h) * hw, y: (def.w + def.h) * hh };
+    const D = { x: -def.h * hw, y: def.h * hh };
+    const up = p => ({ x: p.x, y: p.y - H });
+
+    const g = this.scene.add.graphics();
+    g.fillStyle(shade(def.color, 0.72), 1);
+    g.fillPoints([D, C, up(C), up(D)], true);
+    g.fillStyle(shade(def.color, 0.5), 1);
+    g.fillPoints([C, B, up(B), up(C)], true);
+    g.fillStyle(shade(def.color, 1.1), 1);
+    g.fillPoints([up(A), up(B), up(C), up(D)], true);
+    g.lineStyle(1, 0x000000, 0.35);
+    g.strokePoints([up(A), up(B), up(C), up(D)], true);
+    g.strokePoints([D, C, up(C), up(D)], true);
+    g.strokePoints([C, B, up(B), up(C)], true);
+
+    const label = this.scene.add.text(C.x / 2, C.y / 2 - H, def.name, {
       fontFamily: FONT,
-      fontSize: '16px',
+      fontSize: '14px',
       color: '#ffffff',
       align: 'center',
       stroke: '#000000',
       strokeThickness: 3,
-      wordWrap: { width: def.w * TILE - 8 }
+      wordWrap: { width: def.w * TW * 0.8 }
     }).setOrigin(0.5);
-    const container = this.scene.add.container(px, py, [rect, label]).setDepth(1);
-    const item = { id: this.nextId++, type, def, x, y, container };
+
+    const pos = gridToScreen(x, y);
+    const container = this.scene.add.container(pos.x, pos.y, [g, label])
+      .setDepth(this.depthOf(def, x, y));
+
+    const item = {
+      id: this.nextId++,
+      type, def, x, y, container,
+      hit: [D, C, B, up(B), up(A), up(D)]
+    };
     this.items.push(item);
     return item;
   }
@@ -59,10 +104,10 @@ export default class CityManager {
     );
   }
 
-  itemAt(tx, ty) {
-    return this.items.find(it =>
-      tx >= it.x && tx < it.x + it.def.w &&
-      ty >= it.y && ty < it.y + it.def.h
+  itemAtScreen(px, py) {
+    const sorted = [...this.items].sort((a, b) => b.container.depth - a.container.depth);
+    return sorted.find(it =>
+      inside(it.hit, px - it.container.x, py - it.container.y)
     ) || null;
   }
 
@@ -89,8 +134,9 @@ export default class CityManager {
     if (!this.fits(item.def, x, y, item)) return false;
     item.x = x;
     item.y = y;
-    const { px, py } = this.pixel(x, y);
-    item.container.setPosition(px, py);
+    const pos = gridToScreen(x, y);
+    item.container.setPosition(pos.x, pos.y);
+    item.container.setDepth(this.depthOf(item.def, x, y));
     this.changed = true;
     return true;
   }
@@ -144,4 +190,4 @@ export default class CityManager {
       caravan: this.caravan
     };
   }
-                     }
+  }
