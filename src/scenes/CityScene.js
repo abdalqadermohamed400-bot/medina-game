@@ -3,6 +3,7 @@ import { COLS, ROWS, FONT } from '../data/config.js';
 import Resources from '../city/resources.js';
 import CityManager from '../city/cityManager.js';
 import Interaction from '../city/interaction.js';
+import CameraControl from '../city/cameraControl.js';
 import { footprint } from '../city/iso.js';
 import { save, load } from '../city/save.js';
 import TopBar from '../ui/topBar.js';
@@ -17,6 +18,8 @@ export default class CityScene extends Phaser.Scene {
   create() {
     const saved = load();
     this.resources = new Resources(saved ? saved.stock : null);
+
+    this.world = this.add.container(0, 0).setDepth(0);
     this.drawGround();
     this.city = new CityManager(this, this.resources, saved);
     this.topBar = new TopBar(this, this.city);
@@ -26,8 +29,12 @@ export default class CityScene extends Phaser.Scene {
       fontFamily: FONT, fontSize: '22px', color: '#ffffff'
     }).setOrigin(0.5).setDepth(20).setAlpha(0);
 
-    this.interaction = new Interaction(this, this.city, this.actions, msg => this.toast(msg));
+    this.interaction = new Interaction(
+      this, this.city, this.actions, msg => this.toast(msg), this.world
+    );
     this.menu = new BuildMenu(this, this.city, type => this.interaction.startPlacing(type));
+    this.camControl = new CameraControl(this, this.world);
+    this.world.sort('depth');
 
     this.events.on('caravan-back', gold => this.toast(`عادت القافلة بـ ${gold} ذهب`));
     this.saveTimer = 0;
@@ -46,6 +53,7 @@ export default class CityScene extends Phaser.Scene {
     }
     g.lineStyle(2, 0x000000, 0.3);
     g.strokePoints(footprint(0, 0, COLS, ROWS), true);
+    this.world.add(g);
   }
 
   toast(msg) {
