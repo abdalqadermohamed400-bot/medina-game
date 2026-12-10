@@ -1,4 +1,4 @@
-const KEY = 'medina-save-v1';
+const KEY = 'medina-save-v2';
 
 export function save(data) {
   try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {}
