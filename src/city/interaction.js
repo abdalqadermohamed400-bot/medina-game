@@ -1,5 +1,6 @@
-import { TILE, COLS, ROWS, GRID_X, GRID_Y } from '../data/config.js';
+import { COLS, ROWS } from '../data/config.js';
 import { BUILDINGS } from '../data/buildings.js';
+import { screenToGrid, footprint } from './iso.js';
 
 export default class Interaction {
   constructor(scene, city, actions, toast) {
@@ -22,22 +23,22 @@ export default class Interaction {
 
   onTap(pointer, over) {
     if (over && over.length > 0) return;
-    const tx = Math.floor((pointer.x - GRID_X) / TILE);
-    const ty = Math.floor((pointer.y - GRID_Y) / TILE);
-    if (tx < 0 || ty < 0 || tx >= COLS || ty >= ROWS) return;
 
     if (this.mode === 'idle') {
-      const item = this.city.itemAt(tx, ty);
+      const item = this.city.itemAtScreen(pointer.x, pointer.y);
       if (item) this.select(item);
       else this.deselect();
-    } else {
-      const def = this.currentDef();
-      this.target = {
-        x: tx - Math.floor((def.w - 1) / 2),
-        y: ty - Math.floor((def.h - 1) / 2)
-      };
-      this.drawGhost();
+      return;
     }
+
+    const t = screenToGrid(pointer.x, pointer.y);
+    if (t.x < 0 || t.y < 0 || t.x >= COLS || t.y >= ROWS) return;
+    const def = this.currentDef();
+    this.target = {
+      x: t.x - Math.floor((def.w - 1) / 2),
+      y: t.y - Math.floor((def.h - 1) / 2)
+    };
+    this.drawGhost();
   }
 
   drawGhost() {
@@ -46,8 +47,8 @@ export default class Interaction {
     const ignore = this.mode === 'moving' ? this.moving : null;
     const ok = this.city.fits(def, x, y, ignore);
     this.ghost.clear();
-    this.ghost.fillStyle(ok ? 0x2ecc40 : 0xe74c3c, 0.5);
-    this.ghost.fillRect(GRID_X + x * TILE, GRID_Y + y * TILE, def.w * TILE, def.h * TILE);
+    this.ghost.fillStyle(ok ? 0x2ecc40 : 0xe74c3c, 0.55);
+    this.ghost.fillPoints(footprint(x, y, def.w, def.h), true);
   }
 
   confirmButtons() {
@@ -61,10 +62,7 @@ export default class Interaction {
     this.deselect();
     this.selected = item;
     this.highlight.lineStyle(4, 0xffffff, 1);
-    this.highlight.strokeRect(
-      GRID_X + item.x * TILE, GRID_Y + item.y * TILE,
-      item.def.w * TILE, item.def.h * TILE
-    );
+    this.highlight.strokePoints(footprint(item.x, item.y, item.def.w, item.def.h), true);
     const buttons = [];
     if (item.type === 'trade') {
       buttons.push({ label: 'إرسال قافلة', onClick: () => this.sendCaravan() });
@@ -172,4 +170,4 @@ export default class Interaction {
     this.ghost.clear();
     this.actions.hide();
   }
-}
+  }
