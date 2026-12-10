@@ -79,12 +79,15 @@ export default class CityManager {
       align: 'center',
       stroke: '#000000',
       strokeThickness: 3,
+      resolution: 2,
       wordWrap: { width: def.w * TW * 0.8 }
     }).setOrigin(0.5);
 
     const pos = gridToScreen(x, y);
     const container = this.scene.add.container(pos.x, pos.y, [g, label])
       .setDepth(this.depthOf(def, x, y));
+    this.scene.world.add(container);
+    this.scene.world.sort('depth');
 
     const item = {
       id: this.nextId++,
@@ -137,6 +140,7 @@ export default class CityManager {
     const pos = gridToScreen(x, y);
     item.container.setPosition(pos.x, pos.y);
     item.container.setDepth(this.depthOf(item.def, x, y));
+    this.scene.world.sort('depth');
     this.changed = true;
     return true;
   }
@@ -190,4 +194,4 @@ export default class CityManager {
       caravan: this.caravan
     };
   }
-  }
+}
