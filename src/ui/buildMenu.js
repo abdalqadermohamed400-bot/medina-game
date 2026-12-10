@@ -7,6 +7,7 @@ const ORDER = ['well', 'farm', 'house', 'barracks', 'wall', 'trade'];
 export default class BuildMenu {
   constructor(scene, city, onPick) {
     this.city = city;
+    scene.add.rectangle(980, 70, 300, 650, 0x14201a).setOrigin(0).setDepth(8);
     this.rows = ORDER.map((type, i) => {
       const def = BUILDINGS[type];
       const y = 90 + i * 60;
